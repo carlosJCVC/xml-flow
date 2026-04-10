@@ -18,5 +18,7 @@
     }
   ],
   "minimum-stability": "dev",
-  "require": {}
+  "require": {
+    "robrichards/xmlseclibs": "^3.1.5"
+  }
 }
