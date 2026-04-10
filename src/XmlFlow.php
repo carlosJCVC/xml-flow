@@ -65,6 +65,17 @@ class XmlFlow
     }
 
     /**
+     * Switch rendering to the memory-efficient XMLWriter backend.
+     * Note: StreamDriver does not support XMLDSig signing.
+     */
+    public function useStreamMode(): self
+    {
+        $this->driver = new StreamDriver();
+
+        return $this;
+    }
+
+    /**
      * Render the document to an XML string.
      */
     public function toXml(): string
