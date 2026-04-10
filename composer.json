@@ -1,0 +1,22 @@
+{
+  "name": "carlos-veizaga/xml-flow",
+  "description": "A fluent, agnostic XML builder with native support for xsi:nil and complex namespaces.",
+  "type": "library",
+  "require-dev": {
+    "phpunit/phpunit": "11.5.x-dev"
+  },
+  "license": "MIT",
+  "autoload": {
+    "psr-4": {
+      "CarlosVeizaga\\XmlFlow\\": "src/"
+    }
+  },
+  "authors": [
+    {
+      "name": "Carlos Veizaga",
+      "email": "carlosveizaga.jcvc@gmail.com"
+    }
+  ],
+  "minimum-stability": "dev",
+  "require": {}
+}
