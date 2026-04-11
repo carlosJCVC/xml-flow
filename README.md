@@ -222,4 +222,4 @@ The suite covers the builder, Node semantics, driver parity (DomDriver vs Stream
 
 ## License
 
-MIT © [Carlos Veizaga](https://github.com/carlos-veizaga)
+MIT © [Carlos Veizaga](https://github.com/carlosJCVC)
