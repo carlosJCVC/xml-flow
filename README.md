@@ -12,6 +12,7 @@ A fluent PHP library for building well-formed XML documents, validating them aga
 - **XSD validation** — validate against any schema with a structured error report
 - **XMLDSig signing** — enveloped RSA-SHA256 signatures via a dedicated, decoupled `XmlSigner`
 - **Sequential array collections** — arrays of items automatically repeat the parent tag
+- **Decimal formatting** — `asDecimal(n)` guarantees precise numeric serialization (`150.0` → `'150.00'`)
 
 ---
 
@@ -100,6 +101,20 @@ Node::create('unit')
     ->attributes(['code' => '58']);
 // <unit code="58">KGM</unit>
 ```
+
+---
+
+### Decimal precision — `Node::asDecimal()`
+
+PHP silently drops decimal places when casting numbers to strings — `(string) 150.0` produces `'150'`, not `'150.00'`. If your XSD field is `xs:decimal`, this causes validation failures. `asDecimal()` fixes it:
+
+```php
+Node::create('unitPrice')->value(150.0)->asDecimal(2)   // <unitPrice>150.00</unitPrice>
+Node::create('taxRate')->value(0.13)->asDecimal(4)      // <taxRate>0.1300</taxRate>
+Node::create('total')->value(1234.5)->asDecimal(2)      // <total>1234.50</total>
+```
+
+`value()` accepts `string`, `int`, or `float`. The precision defaults to `2` if omitted.
 
 ---
 
