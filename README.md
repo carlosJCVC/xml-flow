@@ -18,7 +18,7 @@ A fluent PHP library for building well-formed XML documents, validating them aga
 
 ## Requirements
 
-- PHP 8.1+
+- PHP 8.2+
 - Extensions: `ext-dom`, `ext-xmlwriter`, `ext-openssl`
 
 ---
