@@ -63,4 +63,39 @@ class NodeTest extends TestCase
 
         $this->assertSame('number', $node->getAttributes()['type']);
     }
+
+    /**
+     * Test that asDecimal() formats an integer value with the given precision,
+     * using '.' as the decimal separator and no thousands separator.
+     */
+    public function test_node_formats_decimal_correctly(): void
+    {
+        $node = Node::create('amount')->value(150)->asDecimal(2);
+
+        $this->assertSame('150.00', $node->getFormattedValue());
+    }
+
+    /**
+     * Test that asDecimal() respects a custom precision and formats float values correctly.
+     */
+    public function test_node_formats_decimal_with_custom_precision(): void
+    {
+        $node = Node::create('amount')->value(150.5)->asDecimal(4);
+
+        $this->assertSame('150.5000', $node->getFormattedValue());
+    }
+
+    /**
+     * Test that asDecimal() produces correct XML output when rendered through XmlFlow.
+     */
+    public function test_node_formats_decimal_renders_in_xml(): void
+    {
+        $xml = \CarlosVeizaga\XmlFlow\XmlFlow::create('invoice')
+            ->body([
+                'total' => Node::create('total')->value(150)->asDecimal(2),
+            ])
+            ->toXml();
+
+        $this->assertStringContainsString('<total>150.00</total>', $xml);
+    }
 }

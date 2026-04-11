@@ -98,8 +98,8 @@ class StreamDriver implements XmlDriverInterface
             $this->writer->writeAttribute($attr, $val);
         }
 
-        if (!$node->isNil() && $node->getValue() !== null) {
-            $this->writer->text($node->getValue());
+        if (!$node->isNil() && $node->getFormattedValue() !== null) {
+            $this->writer->text($node->getFormattedValue());
         }
 
         $this->writer->endElement();

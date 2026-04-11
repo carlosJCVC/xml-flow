@@ -3,14 +3,17 @@
 namespace CarlosVeizaga\XmlFlow;
 
 /**
- * Value object representing a single XML element with optional attributes or nil semantics.
+ * Value object representing a single XML element with optional attributes, nil semantics,
+ * and decimal formatting.
  */
 class Node
 {
     private string $name;
-    private ?string $value = null;
+    private string|int|float|null $value = null;
     private array $attributes = [];
     private bool $isNil = false;
+
+    private ?int $decimalPrecision = null;
 
     public function __construct(string $name)
     {
@@ -37,11 +40,23 @@ class Node
     }
 
     /**
-     * Set the text content of the element.
+     * Set the element value. Accepts strings and numeric types.
+     * Use asDecimal() to control decimal serialization precision.
      */
-    public function value(string $value): self
+    public function value(string|int|float $value): self
     {
         $this->value = $value;
+
+        return $this;
+    }
+
+    /**
+     * Format the value as a fixed-point decimal number.
+     * Thousands separator is suppressed; decimal point is always '.'.
+     */
+    public function asDecimal(int $precision = 2): self
+    {
+        $this->decimalPrecision = $precision;
 
         return $this;
     }
@@ -61,9 +76,26 @@ class Node
         return $this->name;
     }
 
-    public function getValue(): ?string
+    public function getValue(): string|int|float|null
     {
         return $this->value;
+    }
+
+    /**
+     * Return the value as a serialized string, applying any registered formatter.
+     * Falls back to a plain string cast when no formatter is set.
+     */
+    public function getFormattedValue(): ?string
+    {
+        if ($this->value === null) {
+            return null;
+        }
+
+        if ($this->decimalPrecision !== null) {
+            return number_format((float) $this->value, $this->decimalPrecision, '.', '');
+        }
+
+        return (string) $this->value;
     }
 
     public function getAttributes(): array

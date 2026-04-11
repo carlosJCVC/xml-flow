@@ -99,8 +99,8 @@ class DomDriver implements XmlDriverInterface
 
         if ($node->isNil()) {
             $element->setAttribute('xsi:nil', 'true');
-        } elseif ($node->getValue() !== null) {
-            $element->nodeValue = htmlspecialchars($node->getValue());
+        } elseif ($node->getFormattedValue() !== null) {
+            $element->nodeValue = htmlspecialchars($node->getFormattedValue());
         }
 
         foreach ($node->getAttributes() as $attr => $val) {
