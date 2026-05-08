@@ -25,12 +25,16 @@ class DomDriver implements XmlDriverInterface
     /**
      * Build and return the XML string. Reinitializes the DOM on every call.
      */
-    public function build(string $rootName, array $data, array $namespaces = []): string
+    public function build(string $rootName, array $data, array $namespaces = [], array $rootAttributes = []): string
     {
         $this->dom = new DOMDocument($this->version, $this->encoding);
         $this->dom->formatOutput = true;
 
         $root = $this->dom->createElement($rootName);
+
+        foreach ($rootAttributes as $name => $value) {
+            $root->setAttribute($name, $value);
+        }
 
         foreach ($namespaces as $prefix => $uri) {
             $root->setAttribute("xmlns:{$prefix}", $uri);

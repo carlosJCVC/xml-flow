@@ -156,6 +156,73 @@ class XmlFlowTest extends TestCase
     }
 
     /**
+     * Test that a single root attribute is rendered on the root element.
+     */
+    public function test_root_attribute_is_rendered_on_root_element(): void
+    {
+        $xml = XmlFlow::create('factura')
+            ->attributes(['version' => '1.0'])
+            ->body([])
+            ->toXml();
+
+        $this->assertStringContainsString('version="1.0"', $xml);
+    }
+
+    /**
+     * Test that multiple root attributes are all rendered on the root element.
+     */
+    public function test_multiple_root_attributes_are_all_rendered(): void
+    {
+        $xml = XmlFlow::create('factura')
+            ->attributes(['version' => '1.0', 'encoding' => 'UTF-8'])
+            ->body([])
+            ->toXml();
+
+        $this->assertStringContainsString('version="1.0"', $xml);
+        $this->assertStringContainsString('encoding="UTF-8"', $xml);
+    }
+
+    /**
+     * Test that successive calls to attributes() are merged, not overwritten.
+     */
+    public function test_attributes_calls_are_merged(): void
+    {
+        $xml = XmlFlow::create('factura')
+            ->attributes(['version' => '1.0'])
+            ->attributes(['encoding' => 'UTF-8'])
+            ->body([])
+            ->toXml();
+
+        $this->assertStringContainsString('version="1.0"', $xml);
+        $this->assertStringContainsString('encoding="UTF-8"', $xml);
+    }
+
+    /**
+     * Test the SIAT use case: xsi:noNamespaceSchemaLocation combined with the xsi namespace declaration.
+     */
+    public function test_root_attributes_with_namespaces_siat_use_case(): void
+    {
+        $xml = XmlFlow::create('facturaElectronica')
+            ->namespaces(['xsi' => 'http://www.w3.org/2001/XMLSchema-instance'])
+            ->attributes(['xsi:noNamespaceSchemaLocation' => 'facturaElectronica.xsd'])
+            ->body([])
+            ->toXml();
+
+        $this->assertStringContainsString('xsi:noNamespaceSchemaLocation="facturaElectronica.xsd"', $xml);
+        $this->assertStringContainsString('xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"', $xml);
+    }
+
+    /**
+     * Test that attributes() returns $this for fluent chaining.
+     */
+    public function test_attributes_returns_self_for_chaining(): void
+    {
+        $flow = XmlFlow::create('factura');
+
+        $this->assertSame($flow, $flow->attributes(['version' => '1.0']));
+    }
+
+    /**
      * Test that the validate() method does not throw an exception for valid XML against the provided XSD schema.
      */
     public function test_validate_passes_for_valid_xml(): void

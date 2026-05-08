@@ -126,6 +126,21 @@ class StreamDriverTest extends TestCase
     }
 
     /**
+     * Test that both drivers produce semantically equivalent output when root attributes are provided.
+     */
+    public function test_root_attributes_parity(): void
+    {
+        $namespaces = ['xsi' => 'http://www.w3.org/2001/XMLSchema-instance'];
+        $rootAttributes = ['xsi:noNamespaceSchemaLocation' => 'facturaElectronica.xsd'];
+        $data = ['nitEmisor' => 1234567];
+
+        $this->assertXmlStringEqualsXmlString(
+            $this->dom->build('facturaElectronica', $data, $namespaces, $rootAttributes),
+            $this->stream->build('facturaElectronica', $data, $namespaces, $rootAttributes),
+        );
+    }
+
+    /**
      * Test that using the fluent interface with useStreamMode() produces the same XML output as the default mode, ensuring that the StreamDriver is correctly integrated and can be used interchangeably with the DomDriver when building XML documents through XmlFlow.
      */
     public function test_use_stream_mode_fluent_method(): void

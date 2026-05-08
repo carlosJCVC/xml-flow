@@ -27,6 +27,9 @@ class XmlFlow
     /** Namespace declarations for the root element, e.g. ['xsi' => 'http://...']. */
     private array $namespaces = [];
 
+    /** Arbitrary attributes on the root element, e.g. ['xsi:noNamespaceSchemaLocation' => 'schema.xsd']. */
+    private array $rootAttributes = [];
+
     /** Document body as a nested associative/sequential array. */
     private array $data = [];
 
@@ -50,6 +53,17 @@ class XmlFlow
     public function namespaces(array $namespaces): self
     {
         $this->namespaces = array_merge($this->namespaces, $namespaces);
+
+        return $this;
+    }
+
+    /**
+     * Set arbitrary attributes on the root element. Calls are merged.
+     * Useful for attributes like xsi:noNamespaceSchemaLocation that are not namespace declarations.
+     */
+    public function attributes(array $attributes): self
+    {
+        $this->rootAttributes = array_merge($this->rootAttributes, $attributes);
 
         return $this;
     }
@@ -80,7 +94,7 @@ class XmlFlow
      */
     public function toXml(): string
     {
-        return $this->driver->build($this->rootName, $this->data, $this->namespaces);
+        return $this->driver->build($this->rootName, $this->data, $this->namespaces, $this->rootAttributes);
     }
 
     /**

@@ -28,7 +28,7 @@ class StreamDriver implements XmlDriverInterface
      * Build and return the XML string using a streaming XMLWriter.
      * No indentation is applied, preserving hash-ability of the output.
      */
-    public function build(string $rootName, array $data, array $namespaces = []): string
+    public function build(string $rootName, array $data, array $namespaces = [], array $rootAttributes = []): string
     {
         $this->writer = new XMLWriter();
         $this->writer->openMemory();
@@ -36,6 +36,10 @@ class StreamDriver implements XmlDriverInterface
         $this->writer->startDocument('1.0', 'UTF-8');
 
         $this->writer->startElement($rootName);
+
+        foreach ($rootAttributes as $name => $value) {
+            $this->writer->writeAttribute($name, $value);
+        }
 
         foreach ($namespaces as $prefix => $uri) {
             $this->writer->writeAttribute("xmlns:{$prefix}", $uri);
