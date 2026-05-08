@@ -8,11 +8,12 @@ A fluent PHP library for building well-formed XML documents, validating them aga
 
 - **Fluent builder** — chainable API from root declaration to final XML string
 - **Native `xsi:nil` support** — emit `<field xsi:nil="true"/>` for absent but schema-required fields
+- **Root element attributes** — set any attribute on the root element (e.g. `xsi:noNamespaceSchemaLocation`) without string manipulation
 - **Multi-driver architecture** — swap rendering backends without touching application code
 - **XSD validation** — validate against any schema with a structured error report
 - **XMLDSig signing** — enveloped RSA-SHA256 signatures via a dedicated, decoupled `XmlSigner`
 - **Sequential array collections** — arrays of items automatically repeat the parent tag
-- **Decimal formatting** — `asDecimal(n)` guarantees precise numeric serialization (`150.0` → `'150.00'`)
+- **Precision-safe decimal formatting** — `asDecimal(n)` serializes strings without float conversion; `transform()` lets you bring your own arithmetic (BCMath, GMP, etc.)
 
 ---
 
@@ -74,6 +75,30 @@ Output:
 
 ## Power features
 
+### Root element attributes — `->attributes()`
+
+Some schemas require attributes on the root element that are not namespace declarations — for example `xsi:noNamespaceSchemaLocation`. Use `->attributes()` to set them directly on the builder:
+
+```php
+$xml = XmlFlow::create('invoice')
+    ->namespaces(['xsi' => 'http://www.w3.org/2001/XMLSchema-instance'])
+    ->attributes(['xsi:noNamespaceSchemaLocation' => 'invoice.xsd'])
+    ->body([...])
+    ->toXml();
+```
+
+```xml
+<invoice
+    xsi:noNamespaceSchemaLocation="invoice.xsd"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  ...
+</invoice>
+```
+
+Multiple calls to `->attributes()` are merged, consistent with `->namespaces()`.
+
+---
+
 ### Null fields — `Node::nil()`
 
 Some XSD schemas require absent fields to appear explicitly with `xsi:nil="true"` rather than being omitted. XmlFlow handles this natively.
@@ -104,7 +129,7 @@ Node::create('unit')
 
 ---
 
-### Decimal precision — `Node::asDecimal()`
+### Decimal precision — `asDecimal()` and `transform()`
 
 PHP silently drops decimal places when casting numbers to strings — `(string) 150.0` produces `'150'`, not `'150.00'`. If your XSD field is `xs:decimal`, this causes validation failures. `asDecimal()` fixes it:
 
@@ -115,6 +140,39 @@ Node::create('total')->value(1234.5)->asDecimal(2)      // <total>1234.50</total
 ```
 
 `value()` accepts `string`, `int`, or `float`. The precision defaults to `2` if omitted.
+
+**String values — no float conversion**
+
+When `value()` receives a string, `asDecimal()` normalizes decimal places via string operations — no `(float)` cast. This is safe for values that exceed IEEE 754 double precision (e.g. amounts from a BCMath-based SDK):
+
+```php
+// Pads missing decimals
+Node::create('total')->value('9999999.9')->asDecimal(2)    // '9999999.90'
+
+// Truncates extra decimals (caller owns rounding)
+Node::create('total')->value('9999999.999')->asDecimal(2)  // '9999999.99'
+
+// Preserves precision beyond float range
+Node::create('total')->value('1234567890123456.78')->asDecimal(2)  // '1234567890123456.78'
+```
+
+**Custom arithmetic — `transform(callable)`**
+
+For rounding, BCMath, GMP, or any other arithmetic strategy, use `transform()`. The callable receives the raw value and returns the final string. It takes full precedence over `asDecimal()`.
+
+```php
+// BCMath round-half-up (consumer provides the logic, library stays dependency-free)
+Node::create('total')
+    ->value($this->totalPayable)
+    ->transform(fn($v) => bcadd($v, '0.005', 2));
+```
+
+```php
+// Any other custom formatter
+Node::create('rate')
+    ->value($rate)
+    ->transform(fn($v) => MyArithmetic::round($v, 4));
+```
 
 ---
 
