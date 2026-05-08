@@ -65,6 +65,102 @@ class NodeTest extends TestCase
     }
 
     /**
+     * Test that asDecimal() on a string pads missing decimal places without float conversion.
+     */
+    public function test_string_asDecimal_pads_missing_decimals(): void
+    {
+        $node = Node::create('amount')->value('9999999.9')->asDecimal(2);
+
+        $this->assertSame('9999999.90', $node->getFormattedValue());
+    }
+
+    /**
+     * Test that asDecimal() on a string truncates extra decimal places without float conversion.
+     */
+    public function test_string_asDecimal_truncates_extra_decimals(): void
+    {
+        $node = Node::create('amount')->value('9999999.999')->asDecimal(2);
+
+        $this->assertSame('9999999.99', $node->getFormattedValue());
+    }
+
+    /**
+     * Test that asDecimal() on a string leaves exact precision unchanged.
+     */
+    public function test_string_asDecimal_exact_precision_unchanged(): void
+    {
+        $node = Node::create('amount')->value('9999999.99')->asDecimal(2);
+
+        $this->assertSame('9999999.99', $node->getFormattedValue());
+    }
+
+    /**
+     * Test that asDecimal() on an integer string pads with zeros.
+     */
+    public function test_string_asDecimal_integer_string_gets_padded(): void
+    {
+        $node = Node::create('amount')->value('9999999')->asDecimal(2);
+
+        $this->assertSame('9999999.00', $node->getFormattedValue());
+    }
+
+    /**
+     * Test that asDecimal(0) on a string returns only the integer part.
+     */
+    public function test_string_asDecimal_zero_precision_returns_integer_part(): void
+    {
+        $node = Node::create('amount')->value('9999999.99')->asDecimal(0);
+
+        $this->assertSame('9999999', $node->getFormattedValue());
+    }
+
+    /**
+     * Test that asDecimal() on a string does not lose precision for values beyond float range.
+     * A float cast would corrupt '1234567890123456.78'; the string path must return it intact.
+     */
+    public function test_string_asDecimal_preserves_precision_beyond_float_range(): void
+    {
+        $node = Node::create('amount')->value('1234567890123456.78')->asDecimal(2);
+
+        $this->assertSame('1234567890123456.78', $node->getFormattedValue());
+    }
+
+    /**
+     * Test that transform() applies a custom callable to the value before rendering.
+     */
+    public function test_transform_applies_custom_callable(): void
+    {
+        $node = Node::create('amount')
+            ->value('150.5')
+            ->transform(fn($v) => str_pad(explode('.', $v)[0], 8, '0', STR_PAD_LEFT) . '.' . (explode('.', $v)[1] ?? '00'));
+
+        $this->assertSame('00000150.5', $node->getFormattedValue());
+    }
+
+    /**
+     * Test that transform() takes full precedence over asDecimal() when both are set.
+     */
+    public function test_transform_takes_precedence_over_asDecimal(): void
+    {
+        $node = Node::create('amount')
+            ->value('9999999.99')
+            ->asDecimal(2)
+            ->transform(fn($v) => 'FORMATTED:' . $v);
+
+        $this->assertSame('FORMATTED:9999999.99', $node->getFormattedValue());
+    }
+
+    /**
+     * Test that transform() returns $this for fluent chaining.
+     */
+    public function test_transform_returns_self_for_chaining(): void
+    {
+        $node = Node::create('amount');
+
+        $this->assertSame($node, $node->transform(fn($v) => $v));
+    }
+
+    /**
      * Test that asDecimal() formats an integer value with the given precision,
      * using '.' as the decimal separator and no thousands separator.
      */

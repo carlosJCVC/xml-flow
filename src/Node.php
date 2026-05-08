@@ -15,6 +15,8 @@ class Node
 
     private ?int $decimalPrecision = null;
 
+    private ?\Closure $transformer = null;
+
     public function __construct(string $name)
     {
         $this->name = $name;
@@ -53,10 +55,25 @@ class Node
     /**
      * Format the value as a fixed-point decimal number.
      * Thousands separator is suppressed; decimal point is always '.'.
+     * For string values: normalizes to exactly $precision decimal places without
+     * float conversion (pad if fewer, truncate if more — caller owns rounding).
+     * For int/float values: delegates to number_format().
      */
     public function asDecimal(int $precision = 2): self
     {
         $this->decimalPrecision = $precision;
+
+        return $this;
+    }
+
+    /**
+     * Apply a custom callable to the value before rendering.
+     * Takes full precedence over asDecimal() when both are set.
+     * Intended for consumers who manage their own arithmetic (BCMath, GMP, etc.).
+     */
+    public function transform(callable $transformer): self
+    {
+        $this->transformer = \Closure::fromCallable($transformer);
 
         return $this;
     }
@@ -83,7 +100,7 @@ class Node
 
     /**
      * Return the value as a serialized string, applying any registered formatter.
-     * Falls back to a plain string cast when no formatter is set.
+     * Precedence: transform() → asDecimal() → plain cast.
      */
     public function getFormattedValue(): ?string
     {
@@ -91,11 +108,36 @@ class Node
             return null;
         }
 
+        if ($this->transformer !== null) {
+            return ($this->transformer)($this->value);
+        }
+
         if ($this->decimalPrecision !== null) {
-            return number_format((float) $this->value, $this->decimalPrecision, '.', '');
+            if (is_string($this->value)) {
+                return $this->normalizeStringDecimal($this->value, $this->decimalPrecision);
+            }
+
+            return number_format($this->value, $this->decimalPrecision, '.', '');
         }
 
         return (string) $this->value;
+    }
+
+    /**
+     * Normalize a decimal string to exactly $precision places without float conversion.
+     * Pads with zeros if shorter; truncates if longer. Caller is responsible for rounding.
+     */
+    private function normalizeStringDecimal(string $value, int $precision): string
+    {
+        $parts = explode('.', $value, 2);
+
+        if ($precision === 0) {
+            return $parts[0];
+        }
+
+        $frac = str_pad(substr($parts[1] ?? '', 0, $precision), $precision, '0');
+
+        return $parts[0] . '.' . $frac;
     }
 
     public function getAttributes(): array
