@@ -155,8 +155,45 @@ class XmlSignerTest extends TestCase
      */
     public function test_signature_verification(): void
     {
-        $signed = XmlSigner::create()->sign($this->simpleXml, $this->p12Path, self::P12_PASSWORD);
+        $this->assertSignatureVerifies(XmlSigner::create()->sign($this->simpleXml, $this->p12Path, self::P12_PASSWORD));
+    }
 
+    /**
+     * Inclusive C14N of SignedInfo includes the namespaces it inherits from the document. Signing it
+     * before it is placed in the document (as SIAT invoices declare xmlns:xsi on the root) gives a
+     * signature no verifier accepts: the SIN answered 921 "EL FIRMADO DEL XML ES INCORRECTO".
+     */
+    public function test_signature_verifies_when_the_root_declares_namespaces(): void
+    {
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>'
+            . '<facturaElectronicaCompraVenta xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
+            . ' xsi:noNamespaceSchemaLocation="facturaElectronicaCompraVenta.xsd">'
+            . '<cabecera><nitEmisor>123</nitEmisor><telefono xsi:nil="true"/></cabecera></facturaElectronicaCompraVenta>';
+
+        $signed = XmlSigner::create()->sign($xml, $this->p12Path, self::P12_PASSWORD);
+
+        $this->assertSignatureVerifies($signed);
+        $this->assertSignedInfoVerifiesWithOpenSsl($signed);
+    }
+
+    /**
+     * Independent of xmlseclibs: canonicalize SignedInfo where it stands in the document, as a
+     * verifier does, and check the RSA-SHA256 value against the embedded certificate.
+     */
+    private function assertSignedInfoVerifiesWithOpenSsl(string $signed): void
+    {
+        $xpath = $this->xpath($signed);
+        $signedInfo = $xpath->query('//ds:Signature/ds:SignedInfo')->item(0);
+        $value = base64_decode($xpath->query('//ds:Signature/ds:SignatureValue')->item(0)->textContent);
+        $certificate = "-----BEGIN CERTIFICATE-----\n"
+            . chunk_split(trim($xpath->query('//ds:X509Certificate')->item(0)->textContent), 64, "\n")
+            . "-----END CERTIFICATE-----\n";
+
+        $this->assertSame(1, openssl_verify($signedInfo->C14N(false, false), $value, $certificate, OPENSSL_ALGO_SHA256));
+    }
+
+    private function assertSignatureVerifies(string $signed): void
+    {
         $dom = new DOMDocument();
         $dom->preserveWhiteSpace = true;
         $dom->loadXML($signed);

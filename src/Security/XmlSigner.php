@@ -100,8 +100,11 @@ class XmlSigner implements SignerInterface
      *   1. enveloped-signature — removes <Signature> before computing the digest (avoids circular dependency)
      *   2. C14N               — canonicalizes the remainder into a deterministic byte string
      *
-     * xmlns:ds is set explicitly on the <ds:Signature> node because some SIAT validators
-     * reject documents where the namespace is inherited rather than declared on the node itself.
+     * The signature is placed in the document before SignedInfo is signed: inclusive C14N of
+     * SignedInfo includes the namespaces it inherits there (SIAT roots declare xmlns:xsi), so a
+     * value computed on the detached node fails every verifier (SIN 921).
+     *
+     * The <ds:Signature> node declares xmlns:ds itself (the root does not), as SIAT validators expect.
      */
     private function appendSignature(DOMDocument $dom, string $privateKeyPem, string $certificatePem): void
     {
@@ -121,14 +124,7 @@ class XmlSigner implements SignerInterface
         $key = new XMLSecurityKey(XMLSecurityKey::RSA_SHA256, ['type' => 'private']);
         $key->loadKey($privateKeyPem, false, false);
 
-        $dsig->sign($key);
+        $dsig->sign($key, $dom->documentElement);
         $dsig->add509Cert($certificatePem, true, false);
-        $dsig->appendSignature($dom->documentElement, false);
-
-        // Ensure xmlns:ds is declared explicitly on the <ds:Signature> node
-        $dom->documentElement->lastChild->setAttribute(
-            'xmlns:ds',
-            'http://www.w3.org/2000/09/xmldsig#'
-        );
     }
 }
