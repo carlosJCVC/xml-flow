@@ -3,8 +3,6 @@
 use CarlosVeizaga\XmlFlow\Exceptions\SignatureException;
 use CarlosVeizaga\XmlFlow\Security\XmlSigner;
 use PHPUnit\Framework\TestCase;
-use RobRichards\XMLSecLibs\XMLSecEnc;
-use RobRichards\XMLSecLibs\XMLSecurityDSig;
 
 class XmlSignerTest extends TestCase
 {
@@ -170,17 +168,70 @@ class XmlSignerTest extends TestCase
             . ' xsi:noNamespaceSchemaLocation="facturaElectronicaCompraVenta.xsd">'
             . '<cabecera><nitEmisor>123</nitEmisor><telefono xsi:nil="true"/></cabecera></facturaElectronicaCompraVenta>';
 
-        $signed = XmlSigner::create()->sign($xml, $this->p12Path, self::P12_PASSWORD);
-
-        $this->assertSignatureVerifies($signed);
-        $this->assertSignedInfoVerifiesWithOpenSsl($signed);
+        $this->assertSignatureVerifies(XmlSigner::create()->sign($xml, $this->p12Path, self::P12_PASSWORD));
     }
 
     /**
-     * Independent of xmlseclibs: canonicalize SignedInfo where it stands in the document, as a
-     * verifier does, and check the RSA-SHA256 value against the embedded certificate.
+     * RSA-SHA256 is deterministic, so the same invoice and key always give the same bytes. The fixture
+     * has the format SIAT accepts; any difference here can make it refuse every signed invoice.
      */
-    private function assertSignedInfoVerifiesWithOpenSsl(string $signed): void
+    public function test_signed_invoice_matches_the_reference_byte_for_byte(): void
+    {
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>'
+            . '<facturaElectronicaCompraVenta xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
+            . ' xsi:noNamespaceSchemaLocation="facturaElectronicaCompraVenta.xsd"><cabecera><nitEmisor>123</nitEmisor>'
+            . '<razonSocialEmisor>Ñandú &amp; Cía "S.R.L." &lt;1&gt; €</razonSocialEmisor><telefono xsi:nil="true"/>'
+            . '</cabecera></facturaElectronicaCompraVenta>';
+
+        $this->assertStringEqualsFile(
+            __DIR__ . '/fixtures/signed-invoice.xml',
+            XmlSigner::create()->sign($xml, $this->p12Path, self::P12_PASSWORD)
+        );
+    }
+
+    public function test_altered_content_does_not_verify(): void
+    {
+        $signed = XmlSigner::create()->sign($this->simpleXml, $this->p12Path, self::P12_PASSWORD);
+
+        $this->assertFalse($this->digestMatches(str_replace('<nitEmisor>123<', '<nitEmisor>124<', $signed)));
+    }
+
+    public function test_sign_throws_when_the_key_is_not_rsa(): void
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        $certificate = openssl_csr_sign(openssl_csr_new(['commonName' => 'ec-test'], $key), null, $key, 1);
+        $path = tempnam(sys_get_temp_dir(), 'p12');
+
+        $this->expectException(SignatureException::class);
+        $this->expectExceptionMessageMatches('/XML signing failed: .*RSA/');
+
+        try {
+            openssl_pkcs12_export_to_file($certificate, $path, $key, self::P12_PASSWORD);
+            XmlSigner::create()->sign($this->simpleXml, $path, self::P12_PASSWORD);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    private function assertSignatureVerifies(string $signed): void
+    {
+        $this->assertTrue($this->digestMatches($signed), 'Digest validation failed — likely a whitespace or transform order issue');
+        $this->assertSame(1, $this->verifySignedInfo($signed), 'RSA verification failed — SIAT would reject the signed document');
+    }
+
+    /** Recomputes the reference digest as a verifier does: without the Signature, canonicalized. */
+    private function digestMatches(string $signed): bool
+    {
+        $xpath = $this->xpath($signed);
+        $signature = $xpath->query('/*/ds:Signature')->item(0);
+        $declared = $xpath->query('.//ds:DigestValue', $signature)->item(0)->textContent;
+        $signature->parentNode->removeChild($signature);
+
+        return $declared === base64_encode(hash('sha256', $xpath->document->C14N(false, false), true));
+    }
+
+    /** Canonicalizes SignedInfo where it stands in the document and checks it against the embedded certificate. */
+    private function verifySignedInfo(string $signed): int|false
     {
         $xpath = $this->xpath($signed);
         $signedInfo = $xpath->query('//ds:Signature/ds:SignedInfo')->item(0);
@@ -189,34 +240,7 @@ class XmlSignerTest extends TestCase
             . chunk_split(trim($xpath->query('//ds:X509Certificate')->item(0)->textContent), 64, "\n")
             . "-----END CERTIFICATE-----\n";
 
-        $this->assertSame(1, openssl_verify($signedInfo->C14N(false, false), $value, $certificate, OPENSSL_ALGO_SHA256));
-    }
-
-    private function assertSignatureVerifies(string $signed): void
-    {
-        $dom = new DOMDocument();
-        $dom->preserveWhiteSpace = true;
-        $dom->loadXML($signed);
-
-        $dsig    = new XMLSecurityDSig();
-        $sigNode = $dsig->locateSignature($dom);
-        $this->assertNotNull($sigNode, 'No <Signature> node found in signed output');
-
-        $dsig->canonicalizeSignedInfo();
-
-        $this->assertTrue(
-            $dsig->validateReference(),
-            'Digest validation failed — likely a whitespace or transform order issue'
-        );
-
-        $key = $dsig->locateKey();
-        XMLSecEnc::staticLocateKeyInfo($key, $sigNode);
-
-        $this->assertSame(
-            1,
-            $dsig->verify($key),
-            'RSA signature verification failed — the signed document would be rejected by SIAT'
-        );
+        return openssl_verify($signedInfo->C14N(false, false), $value, $certificate, OPENSSL_ALGO_SHA256);
     }
 
     private function xpath(string $xml): DOMXPath
