@@ -35,7 +35,11 @@ class XmlSigner implements SignerInterface
         $creds = $this->readP12($certificatePath, $password);
         $dom   = $this->parseXml($xml);
 
-        $this->appendSignature($dom, $creds['pkey'], $creds['cert']);
+        try {
+            $this->appendSignature($dom, $creds['pkey'], $creds['cert']);
+        } catch (\Exception $e) {
+            throw SignatureException::because("XML signing failed: {$e->getMessage()}", $e);
+        }
 
         return $dom->saveXML();
     }
